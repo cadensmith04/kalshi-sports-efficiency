@@ -1,30 +1,52 @@
 # Part 1 memo: are Kalshi sports game prices calibrated?
 
-Draft, Dec 14, 2026. Data: 16,866 settled Kalshi game markets (NBA, NFL, college football, men's college basketball, MLB), April 2025 to December 2026, one randomly chosen side per game, minute candles. Primary price: bid/ask midpoint 5 minutes before the scheduled start.
+Final, Dec 22, 2026. Sources: `outputs/part1/*.csv`, produced by `src/part1_final.py`.
+
+## Data
+Settled Kalshi game markets for NBA, NFL, college football, men's college basketball and MLB. One randomly chosen side per game. Price is the bid/ask midpoint 5 minutes before the scheduled start, from minute candles; quotes older than 60 minutes are dropped.
+
+* **Design sample (primary):** 12,066 games starting Apr 2025 to Aug 31, 2026. The Part 2 rules come from this sample.
+* **Full sample (robustness):** 16,275 games through Dec 14, 2026. Sep to Dec 14 was seen in the first Part 1 pass, so it is not used as an unseen test.
 
 ## Headline
-Pregame prices are well calibrated. Across 16,275 games the logistic recalibration slope is 0.993 (95% CI 0.953 to 1.033), which is statistically indistinguishable from perfect calibration. Most price buckets sit within 2 cents of realized win rates, which is inside the round trip cost of trading them (about 1.2 cents of spread plus up to 1.75 cents of taker fee).
+Prices are calibrated. The logistic calibration slope is 0.988 (95% CI 0.939 to 1.036), and 1.0 is perfect. Brier score 0.203. Between 10 and 95 cents, no price bucket misses its win rate by more than 2.7 cents, and most miss by under 2.
 
-## Where prices deviate
-The only deviations that survive a reasonable bar are at the extremes, the classic favorite longshot pattern:
-- Heavy favorites (95 to 100 cents) win 99.4% of the time against an average price of 97.2 cents: +2.2 cents per contract, t = 6.1, n = 489.
-- Longshots at 5 to 10 cents win 4.7% against a 7.5 cent price: longshots overpriced by 2.8 cents, t = 2.8, n = 446.
-- The middle of the distribution (20 to 80 cents) shows no consistent bias.
+## The tails (the favorite longshot pattern)
+| Bucket | Games | Price | Win rate | Edge | 95% CI (day clustered) |
+|---|---|---|---|---|---|
+| 5 to 10c longshots | 295 | 7.5c | 3.7% | -3.8c | -5.9 to -1.5 |
+| 95 to 100c favorites | 292 | 97.2c | 99.7% | +2.5c | +1.7 to +2.9 |
+
+Longshots are overpriced and heavy favorites are underpriced, by about 2 to 4 cents per contract.
 
 ## Net of costs
-Taking liquidity at the ask plus Kalshi's taker fee (rounded up per single contract), only two buckets stay positive: buying YES on 95 to 100 cent favorites (+0.55 cents per contract) and buying NO against 5 to 10 cent longshots (+1.22 cents). Both are small, and both are candidates for the Part 2 backtest, where fee rounding on larger orders (fee is about 0.2 cents per contract at 97 cents when not rounded per contract) and capacity decide whether anything is left.
+Buying at the ask and paying Kalshi's taker fee (rounded up per contract, which is conservative):
+* Buy YES on 95c+ favorites: **+0.82c per contract**.
+* Buy NO against 5 to 10c longshots: **+2.17c per contract**.
+* Every other bucket is negative on both sides.
 
-## Breakdowns
-- By sport: NBA, college football and college basketball all have slopes of about 1.00. MLB (0.90) and NFL (0.93) lean slightly the other way, but their extreme buckets are thin (MLB has 87 games under 30 cents) and the deviations are within what roughly 60 tested cells would produce by chance.
-- By time to start: calibration is the same 24 hours, 6 hours, 1 hour and 5 minutes before start. Spreads tighten from about 5 cents a day out to about 1.2 cents in the final 6 hours.
-- By liquidity: the least liquid third shows a slightly larger longshot gap (+1.5 cents) than the most liquid third (-0.1 cents); not significant.
-- Home vs away: no home bias (home edge -0.1 cents).
+## Robustness
+| Check | Slope | 95c+ edge | 5 to 10c edge |
+|---|---|---|---|
+| Primary (design sample, mid, 5 min before) | 0.988 | +2.47c | -3.79c |
+| Full sample through Dec 14 | 0.993 | +2.15c | -2.81c |
+| Last trade price instead of mid | 0.985 | +1.76c | -3.64c |
+| 1 hour before start | 0.986 | +2.49c | -3.72c |
+| 6 hours before start | 0.989 | +2.21c | -3.77c |
+| 24 hours before start | 1.024 | +2.47c | -2.67c |
+
+The tail pattern holds under every definition. Clustering the bootstrap by game day (games on the same day share news and bettors) leaves both tail intervals clear of zero.
+
+## By sport (design sample)
+NBA (slope 1.00), college basketball (1.00) and college football (1.02) are calibrated. MLB (0.86) and NFL (0.87) show slopes below 1, meaning their prices are slightly too extreme. NFL has only 374 games, and MLB prices rarely reach the tails, so neither result is precise.
+
+## Timing and liquidity
+Spreads average 6.3 cents a day before the start and 1.2 cents in the final hour. Calibration is the same at every snapshot, so prices are accurate early on but expensive to trade until the final hours.
 
 ## Caveats
-- One side per game avoids double counting, but results for the other side are the mirror image.
-- Multiple testing: about 60 bucket by sport cells were examined; isolated cells with |t| near 2 are expected by chance. Part 2 accounts for this with the deflated Sharpe ratio.
-- Fees modeled at one contract per order (conservative). Maker orders and larger sizes change the cost picture.
-- Coverage starts April 2025 for most sports; the NFL sample is one and a half seasons (580 games).
+* About 20 months of data. The tails hold about 600 games together.
+* About 60 bucket by sport cells were examined. The tail results survive that (t = 7.2 and 3.4), but single sport cells with |t| near 2 do not.
+* The fee is modeled per single contract, which overstates it for larger orders.
 
 ## Takeaway
-Kalshi's sports exchange prices are efficient to within trading costs across the bulk of the distribution. The remaining inefficiency is a small favorite longshot bias at the extreme tails, worth a cent or two per contract before scale limits.
+Kalshi's pregame sports prices are efficient within trading costs everywhere except the extreme tails. There, a small favorite longshot bias leaves about 1 to 2 cents per contract after fees. Part 2 tests whether that survives realistic trading.
