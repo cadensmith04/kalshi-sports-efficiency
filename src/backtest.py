@@ -1,11 +1,12 @@
 """Part 2: walk forward backtest of the tail rules found in Part 1.
 python3 src/backtest.py          -> development period (Jul 2025 to Aug 2026)
-python3 src/backtest.py holdout  -> holdout (Sep 2026 onward). Run ONCE."""
+python3 src/backtest.py holdout  -> partially seen test (Sep 1 to Dec 14, 2026). Run ONCE.
+python3 src/backtest.py forward  -> forward test (games from Dec 15, 2026). Run ONCE, after the rule freeze."""
 import sys, json, numpy as np, pandas as pd
 sys.path.insert(0, "src")
 from metrics import tearsheet
 
-DEV_START, HOLDOUT_START = "2025-07-01", "2026-09-01"
+DEV_START, HOLDOUT_START, FORWARD_START = "2025-07-01", "2026-09-01", "2026-12-15"
 CANDIDATES = [("YES", .90), ("YES", .93), ("YES", .95), ("NO", .05), ("NO", .08), ("NO", .10)]
 KELLY_MULT, MAX_POS, VOL_CAP, MIN_TRAIN_N, MIN_T = 0.25, 0.02, 0.01, 30, 1.0
 
@@ -85,10 +86,10 @@ def daily(trades, start, end):
     return trades.groupby("day").pnl.sum().reindex(days, fill_value=0.0)
 
 def main():
-    holdout = len(sys.argv) > 1 and sys.argv[1] == "holdout"
+    tag = sys.argv[1] if len(sys.argv) > 1 else "dev"
     d = load()
-    start, end = (HOLDOUT_START, "2027-01-01") if holdout else (DEV_START, HOLDOUT_START)
-    tag = "holdout" if holdout else "dev"
+    start, end = {"dev": (DEV_START, HOLDOUT_START), "holdout": (HOLDOUT_START, FORWARD_START),
+                  "forward": (FORWARD_START, "2027-02-01")}[tag]
     last = min(pd.Timestamp(end, tz="UTC"), d.start_date.max() + pd.Timedelta(days=1)).strftime("%Y-%m-%d")
     rows, srs = [], []
     for bank in [1_000, 10_000, 100_000]:

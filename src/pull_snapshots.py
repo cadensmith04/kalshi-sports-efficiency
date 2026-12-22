@@ -16,7 +16,12 @@ games = m.sort_values("r").groupby("event_ticker").head(1)          # one side p
 done = set()
 if os.path.exists(OUT):
     done = {json.loads(l)["ticker"] for l in open(OUT)}
-todo = games[~games.ticker.isin(done)]
+done_events = {t.rsplit("-", 1)[0] for t in done}
+# MIN_START (e.g. 2026-12-15) restricts to new games; events already pulled keep their original side
+MIN_START = os.environ.get("MIN_START")
+if MIN_START:
+    games = games[games.start_date >= pd.Timestamp(MIN_START, tz="UTC")]
+todo = games[~games.ticker.isin(done) & ~games.event_ticker.isin(done_events)]
 print(f"{len(games)} games, {len(done)} done, {len(todo)} to pull", flush=True)
 lock = threading.Lock()
 
