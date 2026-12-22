@@ -52,7 +52,8 @@ def run(d, start, end, bankroll0, slip):
         st = train_stats(tr, slip)
         act = {k: v for k, v in st.items() if v["active"]}
         active_log.append({"month": mo, "active": ", ".join(f"{s} {t:.2f}" for s, t in act) or "none"})
-        te = d[d.month == mo]
+        # trade only games inside the test window (a window can start or end mid month)
+        te = d[(d.month == mo) & (d.start_date >= pd.Timestamp(start, tz="UTC")) & (d.start_date < pd.Timestamp(end, tz="UTC"))]
         for day, g in te.groupby("day"):
             day_pnl = 0.0
             for r in g.itertuples():
@@ -80,7 +81,12 @@ def run(d, start, end, bankroll0, slip):
     return pd.DataFrame(trades), pd.DataFrame(active_log)
 
 def daily(trades, start, end):
-    days = pd.date_range(start, pd.Timestamp(end) - pd.Timedelta(days=1), freq="D").date
+    # Trades are dated in New York time while windows are set in UTC, so the first evening's games can
+    # fall on the previous ET date. Cover every trade day so no P&L is dropped from the tearsheet.
+    lo, hi = pd.Timestamp(start), pd.Timestamp(end) - pd.Timedelta(days=1)
+    if not trades.empty:
+        lo, hi = min(lo, pd.Timestamp(min(trades.day))), max(hi, pd.Timestamp(max(trades.day)))
+    days = pd.date_range(lo, hi, freq="D").date
     if trades.empty:
         return pd.Series(0.0, index=days)
     return trades.groupby("day").pnl.sum().reindex(days, fill_value=0.0)

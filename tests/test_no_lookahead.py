@@ -34,3 +34,14 @@ def test_same_day_outcomes_do_not_change_same_day_positions():
     a = tr1[tr1.day == last_day][["ticker", "contracts", "price"]].reset_index(drop=True)
     b = tr2[tr2.day == last_day][["ticker", "contracts", "price"]].reset_index(drop=True)
     assert len(a) > 0 and a.equals(b)
+
+def test_daily_keeps_every_trade_day():
+    import pandas as pd, datetime as dt
+    tr = pd.DataFrame({"day": [dt.date(2026, 12, 14), dt.date(2026, 12, 16)], "pnl": [5.0, -2.0]})
+    assert bt.daily(tr, "2026-12-15", "2026-12-20").sum() == 3.0
+
+def test_window_starting_mid_month_trades_only_inside_window():
+    d = synth(2)
+    tr, _ = bt.run(d, "2025-06-15", "2025-07-10", 10_000, 0.0)
+    inside = set(d[(d.start_date >= pd.Timestamp("2025-06-15", tz="UTC")) & (d.start_date < pd.Timestamp("2025-07-10", tz="UTC"))].ticker)
+    assert len(tr) > 0 and set(tr.ticker) <= inside
