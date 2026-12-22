@@ -17,3 +17,8 @@ def test_fee_peaks_at_50c():
 def test_kelly():
     assert abs(kelly_fraction(0.6, 0.5) - 0.2) < 1e-12
     assert kelly_fraction(0.4, 0.5) == 0.0      # no edge, no position
+
+def test_sub_cent_prices_handled():
+    # a 0.1 cent tick price (tapered_deci_cent style) must flow through fee and Kelly math unrounded
+    assert kalshi_fee(0.975, 100) == 0.18           # 0.170625 rounds up to 0.18
+    assert abs(kelly_fraction(0.99, 0.975) - (0.99 - 0.975) / (1 - 0.975)) < 1e-12
